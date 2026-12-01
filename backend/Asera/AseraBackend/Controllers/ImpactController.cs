@@ -1,6 +1,7 @@
 using AseraBackend.Data;
 using AseraBackend.Models;
 using AseraBackend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -74,6 +75,7 @@ public class ImpactController(AseraDbContext db, ImpactQueue queue, IWebHostEnvi
         return new ImpactResults(r.TenantName, r.Model, r.ModelVersion, r.RunBy, r.CreatedAt, cap, den, cap + den, r.EncountersAnalyzed ?? 0);
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost("runs")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ImpactRunResponse>> Import([FromForm] ImportRunRequest r)
@@ -104,6 +106,7 @@ public class ImpactController(AseraDbContext db, ImpactQueue queue, IWebHostEnvi
     }
 
     // Only the model can change on a re-run; tenant, cost and file are copied from the original.
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost("runs/{id:int}/rerun")]
     public async Task<ActionResult<ImpactRunResponse>> Rerun(int id, RerunRequest r)
     {

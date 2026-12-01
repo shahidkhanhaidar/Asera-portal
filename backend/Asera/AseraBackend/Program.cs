@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Security.Claims;
 using System.Text;
 using AseraBackend.Data;
 using AseraBackend.Models;
@@ -32,6 +33,22 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
         NameClaimType = "name", RoleClaimType = "role",
         ClockSkew = TimeSpan.FromSeconds(30),
+    };
+    // A deactivated user, or a changed role, takes effect on the next request instead of when the token expires.
+    o.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async ctx =>
+        {
+            var db = ctx.HttpContext.RequestServices.GetRequiredService<AseraDbContext>();
+            var sub = ctx.Principal?.FindFirst("sub")?.Value;
+            var user = int.TryParse(sub, out var id) ? await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id) : null;
+            if (user is not { IsActive: true }) { ctx.Fail("User is not active"); return; }
+            if (ctx.Principal?.Identity is ClaimsIdentity identity)
+            {
+                foreach (var c in identity.FindAll("role").ToList()) identity.RemoveClaim(c);
+                identity.AddClaim(new Claim("role", user.Role));
+            }
+        },
     };
 });
 // Every endpoint needs a signed-in user unless it opts out with [AllowAnonymous].

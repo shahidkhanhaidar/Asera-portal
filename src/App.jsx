@@ -9,17 +9,24 @@ import GroupsIcon from '@mui/icons-material/GroupsOutlined';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
 import AppsIcon from '@mui/icons-material/Apps';
 import HelpIcon from '@mui/icons-material/HelpOutlineOutlined';
+import ManageAccountsIcon from '@mui/icons-material/ManageAccountsOutlined';
+import UsersPage from './pages/users/UsersPage';
+import ChangePasswordDialog from './components/ChangePasswordDialog';
+import Snackbar from '@mui/material/Snackbar';
 
 const NAV = [
   ['tenant', 'Tenant', SettingsIcon], ['form', 'Form Config', LayersIcon], ['cust', 'Customers', GroupsIcon],
   ['usage', 'Usage', ShowChartIcon], ['apps', 'Apps', AppsIcon],
 ];
-const LIVE = ['tenant', 'usage'];
+const ADMIN_NAV = ['users', 'Users', ManageAccountsIcon];
+const LIVE = ['tenant', 'usage', 'users'];
 
 export default function App() {
   const [page, setPage] = useState('tenant');
   const [session, setSession] = useState(getSession);
   const [notice, setNotice] = useState('');
+  const [pwOpen, setPwOpen] = useState(false);
+  const [toast, setToast] = useState('');
   useEffect(() => {
     const out = () => { setSession(null); setNotice('Your session has expired. Please sign in again.'); };
     window.addEventListener(UNAUTHORIZED_EVENT, out);
@@ -29,6 +36,7 @@ export default function App() {
 
   if (!session) return <LoginPage notice={notice} onSignedIn={(s) => { setNotice(''); setSession(s); }} />;
   const name = session.user.name;
+  const nav = session.user.role === 'Admin' ? [...NAV, ADMIN_NAV] : NAV;
   return (
     <div className="flex h-screen overflow-hidden bg-canvas text-sm text-[#111]">
       <aside className="flex h-screen w-[82px] flex-none flex-col items-center bg-ink pb-3 pt-3.5 text-[#c9c9c9]">
@@ -36,7 +44,7 @@ export default function App() {
         <div className="mt-[5px] text-[8px] tracking-[.14em] text-[#9a9a9a]">SOFTWARE</div>
         <div className="my-3.5 mb-2.5 w-16 border-t border-[#262626]" />
         <div className="mb-2 text-[8px] tracking-[.14em] text-[#6a6a6a]">ADMIN</div>
-        {NAV.map(([k, label, Icon]) => (
+        {nav.map(([k, label, Icon]) => (
           <div key={k} onClick={() => LIVE.includes(k) && setPage(k)} title={LIVE.includes(k) ? label : `${label} (not in this scope)`}
             className={`mb-1 flex w-[62px] flex-col items-center gap-1 rounded-xl pb-[7px] pt-[9px] ${LIVE.includes(k) ? 'cursor-pointer hover:bg-[#1c1c1c]' : 'cursor-default opacity-50'} ${page === k ? 'bg-[#262626] text-white' : 'text-[#b5b5b5]'}`}>
             <Icon sx={{ fontSize: 22 }} /><span className="text-[10px] font-medium">{label}</span>
@@ -48,12 +56,15 @@ export default function App() {
         <div className="mt-2.5 flex w-[66px] flex-col items-center gap-1 pb-1.5 pt-[7px]">
           <div className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#262626] text-xs font-semibold text-white ring-1 ring-[#3a3a3a]">{name.charAt(0).toUpperCase()}</div>
           <div className="max-w-full truncate text-[9px] text-[#b5b5b5]" title={session.user.email}>{name}</div>
+          <button type="button" onClick={() => setPwOpen(true)} className="cursor-pointer text-[9px] text-[#8a8a8a] underline hover:text-white">Password</button>
           <button type="button" onClick={signOut} className="cursor-pointer text-[9px] text-[#8a8a8a] underline hover:text-white">Sign out</button>
         </div>
       </aside>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-7 pb-5 pt-[22px]">
-        {page === 'tenant' ? <TenantsPage /> : <UsagePage />}
+        {page === 'tenant' ? <TenantsPage /> : page === 'users' ? <UsersPage me={session.user} /> : <UsagePage />}
       </main>
+      {pwOpen && <ChangePasswordDialog onClose={() => setPwOpen(false)} onDone={() => { setPwOpen(false); setToast('Password changed'); }} />}
+      <Snackbar open={!!toast} autoHideDuration={2800} onClose={() => setToast('')} message={toast} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
     </div>
   );
 }

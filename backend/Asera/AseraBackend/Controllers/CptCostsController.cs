@@ -1,6 +1,7 @@
 using AseraBackend.Data;
 using AseraBackend.Models;
 using AseraBackend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,6 +29,7 @@ public class CptCostsController(AseraDbContext db) : ControllerBase
         return await Count(r);
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut]
     public async Task<ActionResult<CptCostSheet>> Save(SaveCptCostsRequest r)
     {

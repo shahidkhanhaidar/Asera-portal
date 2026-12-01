@@ -31,12 +31,14 @@ async function request(path, options = {}) {
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     throw new ApiError('Your session has expired. Please sign in again.', 401);
   }
+  if (res.status === 403) throw new ApiError('You do not have permission to do that.', 403);
   const fields = body?.errors || {};
   const first = Object.values(fields).flat()[0];
   throw new ApiError(first || body?.title || `Request failed (${res.status})`, res.status, fields);
 }
 
 export const authApi = {
+  changePassword: (currentPassword, newPassword) => request('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
   login: (email, password) => request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
 };
 
@@ -125,4 +127,12 @@ export const icApi = {
     study.forEach((s) => p.append('studies', s));
     return request(`/api/ic-metrics?${p}`);
   },
+};
+
+export const usersApi = {
+  list: () => request('/api/users'),
+  create: (u) => request('/api/users', { method: 'POST', body: JSON.stringify(u) }),
+  update: (id, u) => request(`/api/users/${id}`, { method: 'PUT', body: JSON.stringify(u) }),
+  resetPassword: (id, password) => request(`/api/users/${id}/reset-password`, { method: 'POST', body: JSON.stringify({ password }) }),
+  unlock: (id) => request(`/api/users/${id}/unlock`, { method: 'POST' }),
 };

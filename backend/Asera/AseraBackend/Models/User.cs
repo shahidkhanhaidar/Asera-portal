@@ -1,5 +1,12 @@
 namespace AseraBackend.Models;
 
+public static class Roles
+{
+    public const string Admin = "Admin";   // can read and change everything, and manage users
+    public const string Viewer = "Viewer"; // can read but not change
+    public static readonly string[] All = [Admin, Viewer];
+}
+
 public class User
 {
     public int Id { get; set; }

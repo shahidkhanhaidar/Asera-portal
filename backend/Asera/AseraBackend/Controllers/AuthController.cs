@@ -14,6 +14,11 @@ public class LoginRequest
     public string Email { get; set; } = "";
     public string Password { get; set; } = "";
 }
+public class ChangePasswordRequest
+{
+    public string CurrentPassword { get; set; } = "";
+    public string NewPassword { get; set; } = "";
+}
 public record UserInfo(int Id, string Email, string Name, string Role);
 public record LoginResponse(string Token, DateTime ExpiresAt, UserInfo User);
 
@@ -62,5 +67,20 @@ public class AuthController(AseraDbContext db, IPasswordHasher<User> hasher, Tok
         if (!int.TryParse(User.FindFirstValue("sub"), out var id)) return Unauthorized();
         var u = await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.IsActive);
         return u is null ? Unauthorized() : new UserInfo(u.Id, u.Email, u.DisplayName, u.Role);
+    }
+
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest r)
+    {
+        if (!int.TryParse(User.FindFirstValue("sub"), out var id)) return Unauthorized();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id && u.IsActive);
+        if (user is null) return Unauthorized();
+        if (hasher.VerifyHashedPassword(user, user.PasswordHash, r.CurrentPassword) == PasswordVerificationResult.Failed)
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["currentPassword"] = ["Current password is incorrect"] }));
+        if (PasswordRules.Check(r.NewPassword) is { } pe)
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["newPassword"] = [pe] }));
+        user.PasswordHash = hasher.HashPassword(user, r.NewPassword);
+        await db.SaveChangesAsync();
+        return NoContent();
     }
 }

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using AseraBackend.Data;
 using AseraBackend.Dtos;
 using AseraBackend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,7 @@ public partial class TenantsController(AseraDbContext db) : ControllerBase
         return t is null ? NotFound() : TenantResponse.From(t);
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost]
     public async Task<ActionResult<TenantResponse>> Create(CreateTenantRequest r)
     {
@@ -90,6 +92,7 @@ public partial class TenantsController(AseraDbContext db) : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = tenant.Id }, TenantResponse.From(tenant));
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("{id:int}/subscription")]
     public async Task<ActionResult<TenantResponse>> UpdateSubscription(int id, UpdateSubscriptionRequest r)
     {
@@ -111,6 +114,7 @@ public partial class TenantsController(AseraDbContext db) : ControllerBase
         return TenantResponse.From(tenant);
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost("{id:int}/cancel")]
     public async Task<ActionResult<TenantResponse>> Cancel(int id)
     {
