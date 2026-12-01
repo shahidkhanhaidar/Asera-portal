@@ -18,6 +18,7 @@ import TenantDialog from './TenantDialog';
 import TenantViewDialog from './TenantViewDialog';
 import { defaultNotifications } from '../../data/tenants';
 import { tenantsApi } from '../../lib/api';
+import { canEdit } from '../../lib/auth';
 import { PKG, STATUSES, pkLabels } from '../../data/packages';
 import { TODAY, addYears } from '../../lib/dates';
 
@@ -38,6 +39,7 @@ const lc = (x) => (x || '').toLowerCase();
 const EMPTY_F = { name: '', sub: '', pk: '', status: '', integ: '' };
 
 export default function TenantsPage() {
+  const edit = canEdit();
   const [tenants, setTenants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -117,7 +119,7 @@ export default function TenantsPage() {
           <div className="mt-[3px] text-[13px] text-muted">Onboard and manage customer environments, with their subscription and product packages.</div>
         </div>
         <div className="flex-1" />
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ mode: 'add', initial: blank(tenants) })} sx={{ height: 38, whiteSpace: 'nowrap', flex: 'none' }}>Add Tenant</Button>
+        {edit && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ mode: 'add', initial: blank(tenants) })} sx={{ height: 38, whiteSpace: 'nowrap', flex: 'none' }}>Add Tenant</Button>}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-line bg-white">
@@ -165,13 +167,13 @@ export default function TenantsPage() {
                   <TableCell sx={{ whiteSpace: 'nowrap' }}><span className="font-mono text-[12.5px] text-[#333]">{t.end}</span></TableCell>
                   <TableCell><span className="whitespace-pre-line text-[12.5px] leading-normal text-[#444]">{integText(t)}</span></TableCell>
                   <TableCell>
-                    <Tooltip title={pr ? 'Setting up. Available once Active.' : 'Update subscription'}>
+                    {edit && <Tooltip title={pr ? 'Setting up. Available once Active.' : 'Update subscription'}>
                       <span>
                         <IconButton size="small" onClick={(e) => { e.stopPropagation(); pr ? settingUp() : setDialog({ mode: 'update', initial: toForm(t), editId: t.sub }); }} sx={{ opacity: pr ? 0.35 : 1 }}>
                           <EditIcon fontSize="small" />
                         </IconButton>
                       </span>
-                    </Tooltip>
+                    </Tooltip>}
                   </TableCell>
                 </TableRow>
               );

@@ -24,6 +24,7 @@ import { SortHead, ColSearch } from './CostSheet';
 import { downloadSheet } from '../../../lib/download';
 import { modelLabel } from '../../../data/icDesign';
 import { impactApi } from '../../../lib/api';
+import { canEdit } from '../../../lib/auth';
 
 const COLS = '130px minmax(170px,1.4fr) 190px 110px 150px 110px';
 const DEFAULT_COST = '120000';
@@ -150,6 +151,7 @@ function ImportDialog({ rerun, busy, onClose, onSubmit, options, models }) {
 }
 
 export default function ImpactAnalysis() {
+  const edit = canEdit();
   const [runs, setRuns] = useState([]);
   const [options, setOptions] = useState([]);
   const [models, setModels] = useState([]);
@@ -234,7 +236,8 @@ export default function ImpactAnalysis() {
           <div className="text-[15px] font-medium">Import</div>
           <div className="text-[13px] leading-normal text-[#555]">Upload the filled template (XLSX only) for a tenant or prospect. The analysis runs in the background. The Export link appears in the history below when it completes.</div>
           {busy && <div className="flex items-start gap-2.5 rounded-lg bg-[#f4f4f4] px-3 py-2.5 text-[13px]"><CircularProgress size={16} sx={{ mt: '2px', color: '#111' }} /><div className="font-medium">{job.status}: {job.tenant} · {modelLabel(job.model, job.mv)}</div></div>}
-          <Tooltip title={busy ? 'One analysis at a time' : ''}><span className="self-start"><Button variant="contained" disabled={busy} startIcon={<UploadIcon />} onClick={() => setDialog({})}>Import file</Button></span></Tooltip>
+          {edit ? <Tooltip title={busy ? 'One analysis at a time' : ''}><span className="self-start"><Button variant="contained" disabled={busy} startIcon={<UploadIcon />} onClick={() => setDialog({})}>Import file</Button></span></Tooltip>
+            : <div className="text-[13px] text-[#6b6b6b]">You have view-only access. Ask an admin to import a file.</div>}
         </div>
       </div>
 
@@ -275,7 +278,7 @@ export default function ImpactAnalysis() {
                   </div>
                   <div className="-mt-1 flex items-center gap-1">
                     <ActionIcon label={busy ? 'Export (unavailable: one analysis at a time)' : done ? 'Export' : 'Export not available'} disabled={!done || busy} onClick={() => exportRun(r)}><DownloadIcon fontSize="small" /></ActionIcon>
-                    <ActionIcon label={busy ? 'Re-run (unavailable: one analysis at a time)' : 'Re-run'} disabled={!canRerun} onClick={() => setDialog({ rerun: r })}><RerunIcon fontSize="small" /></ActionIcon>
+                    {edit && <ActionIcon label={busy ? 'Re-run (unavailable: one analysis at a time)' : 'Re-run'} disabled={!canRerun} onClick={() => setDialog({ rerun: r })}><RerunIcon fontSize="small" /></ActionIcon>}
                   </div>
                 </div>
               );

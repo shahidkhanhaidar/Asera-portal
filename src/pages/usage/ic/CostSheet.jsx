@@ -8,6 +8,7 @@ import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import { costsApi } from '../../../lib/api';
+import { canEdit } from '../../../lib/auth';
 
 const COLS = '120px minmax(220px,1fr) 190px';
 const err = (v) => {
@@ -36,6 +37,7 @@ export const ColSearch = ({ value, onChange, placeholder }) => (
 );
 
 export default function CostSheet() {
+  const edit = canEdit();
   const [items, setItems] = useState([]);
   const [costs, setCosts] = useState({});
   const [loading, setLoading] = useState(true);
@@ -94,6 +96,7 @@ export default function CostSheet() {
         <h2 className="m-0 text-[15px] font-semibold">Global CPT Cost sheet</h2>
         <div className="mt-1 max-w-[640px] text-[13px] text-[#555]">These default values will be used for all tenants unless customized by them. Used in Intelligent Coding metrics and Projected Impact Analysis.</div>
         {meta.by && <div className="mt-1.5 text-xs text-[#6b6b6b]">Last updated by {meta.by} on {fmtDate(meta.on)}</div>}
+        {!edit && <div className="mt-1.5 text-xs text-[#6b6b6b]">You have view-only access. Ask an admin to change these values.</div>}
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-sm">
         <div className="min-h-0 flex-1 overflow-auto">
@@ -113,7 +116,7 @@ export default function CostSheet() {
               <div className="pt-2 font-mono text-[13px]">{r.code}</div>
               <div className="pt-2">{r.desc}</div>
               <TextField value={r.val} error={!!e} helperText={e} onChange={(ev) => setDraft((d) => ({ ...d, [r.code]: ev.target.value }))}
-                slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { inputMode: 'decimal', maxLength: 9, 'aria-label': `Default value for CPT ${r.code}` } }}
+                slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment>, readOnly: !edit, sx: edit ? undefined : { bgcolor: '#f4f4f4' } }, htmlInput: { inputMode: 'decimal', maxLength: 9, 'aria-label': `Default value for CPT ${r.code}` } }}
                 sx={{ '& .MuiOutlinedInput-root': { height: 36 } }} />
             </div>
           );
