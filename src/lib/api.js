@@ -95,3 +95,10 @@ export const impactApi = {
   },
   rerun: async (id, model) => fromRun(await request(`/api/impact/runs/${id}/rerun`, { method: 'POST', body: JSON.stringify({ model }) })),
 };
+
+const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '' && v != null)).toString();
+export const opsApi = {
+  tenants: () => request('/api/operational-usage/tenants'),
+  filters: (tenant) => request(`/api/operational-usage/filters?${qs({ tenant })}`),
+  visits: (p) => request(`/api/operational-usage/visits?${qs(p)}`),
+};

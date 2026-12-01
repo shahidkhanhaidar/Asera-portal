@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
@@ -26,25 +26,46 @@ import RestartIcon from '@mui/icons-material/RestartAlt';
 import StarIcon from '@mui/icons-material/StarBorder';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import { OPS_TENANTS, OPS_TEMPLATES, OPS_PERFORMERS, OPS_COLS, opsData } from '../../data/ops';
+import { OPS_COLS } from '../../data/ops';
+import { opsApi } from '../../lib/api';
 
 const GROUP_KEY = { Template: 'tpl', 'Performed By': 'by' };
 const INIT = { sort: { k: 'date', d: -1 }, group: 'None', hide: [], q: '', tpl: '', by: '', page: 0, closed: [], filtersOpen: false };
 
 export default function OperationalUsage() {
-  const all = useMemo(opsData, []);
-  const [tenant, setTenant] = useState(OPS_TENANTS[0]);
+  const [tenants, setTenants] = useState([]);
+  const [tenant, setTenant] = useState('');
+  const [opts, setOpts] = useState({ templates: [], performers: [] });
+  const [data, setData] = useState({ rows: [], kpis: null, charts: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [sub, setSub] = useState('tbl');
   const [s, setS] = useState(INIT);
   const [colsEl, setColsEl] = useState(null);
   const [toast, setToast] = useState('');
   const set = (p) => setS((x) => ({ ...x, ...p }));
+  const rows = data.rows;
 
-  const rows = useMemo(() => {
-    const q = s.q.trim().toLowerCase();
-    const r = all.filter((x) => (!s.tpl || x.tpl === s.tpl) && (!s.by || x.by === s.by) && (!q || `${x.mrn} ${x.pid} ${x.first} ${x.last}`.toLowerCase().includes(q)));
-    return [...r].sort((a, b) => (a[s.sort.k] > b[s.sort.k] ? 1 : a[s.sort.k] < b[s.sort.k] ? -1 : 0) * s.sort.d);
-  }, [all, s.tpl, s.by, s.q, s.sort]);
+  useEffect(() => {
+    opsApi.tenants().then((t) => { setTenants(t); setTenant((cur) => cur || t[0] || ''); })
+      .catch((e) => { setError(e.message); setLoading(false); });
+  }, []);
+  useEffect(() => {
+    if (tenant) opsApi.filters(tenant).then((f) => setOpts({ templates: f.templates, performers: f.performers })).catch(() => {});
+  }, [tenant]);
+  // Filters, search and sorting are applied by the server. Search waits briefly while typing.
+  useEffect(() => {
+    if (!tenant) return undefined;
+    let stale = false;
+    const t = setTimeout(() => {
+      setLoading(true);
+      opsApi.visits({ tenant, q: s.q.trim(), template: s.tpl, performedBy: s.by, sortKey: s.sort.k, sortDir: s.sort.d })
+        .then((d) => { if (!stale) { setData(d); setError(''); } })
+        .catch((e) => { if (!stale) setError(e.message); })
+        .finally(() => { if (!stale) setLoading(false); });
+    }, s.q ? 250 : 0);
+    return () => { stale = true; clearTimeout(t); };
+  }, [tenant, s.q, s.tpl, s.by, s.sort]);
 
   const cols = OPS_COLS.filter((c) => !s.hide.includes(c[0]));
   const gk = GROUP_KEY[s.group];
@@ -60,25 +81,25 @@ export default function OperationalUsage() {
   const hasFilter = !!(s.q || s.tpl || s.by);
   const flash = (t) => () => setToast(t);
 
-  const count = (key) => { const m = {}; rows.forEach((r) => (m[r[key]] = (m[r[key]] || 0) + 1)); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
-  const mon = {}; rows.forEach((r) => { const k = r.date.slice(0, 7); mon[k] = (mon[k] || 0) + 1; });
+  const k = data.kpis;
+  const pairs = (list) => (list || []).map((b) => [b.label, b.count]);
   const charts = [
-    { title: 'Visits by template', sub: 'Filtered visits grouped by study template', data: count('tpl') },
-    { title: 'Visits by performing user', sub: 'Utilization across users', data: count('by').map(([l, n]) => [l || 'Unassigned', n]) },
-    { title: 'Visits by month', sub: 'Last 60 days of activity', data: Object.entries(mon).sort() },
+    { title: 'Visits by template', sub: 'Filtered visits grouped by study template', data: pairs(data.charts?.byTemplate) },
+    { title: 'Visits by performing user', sub: 'Utilization across users', data: pairs(data.charts?.byPerformer).map(([l, n]) => [l || 'Unassigned', n]) },
+    { title: 'Visits by month', sub: 'Last 60 days of activity', data: pairs(data.charts?.byMonth) },
   ];
   const kpis = [
-    ['Number of Visits', rows.length.toLocaleString(), '#111'], ['Number of Patients', new Set(rows.map((r) => r.pid)).size.toLocaleString(), '#111'],
-    ['Number of Procedures', '3', '#111'], ['Number of Indications', '3', '#1f6feb'],
-    ['Average Scan Time by Procedure', '496m', '#1a9b57'], ['Average Total Study Duration', '190m', '#d9731a'],
+    ['Number of Visits', (k?.visits ?? 0).toLocaleString(), '#111'], ['Number of Patients', (k?.patients ?? 0).toLocaleString(), '#111'],
+    ['Number of Procedures', String(k?.procedures ?? 0), '#111'], ['Number of Indications', String(k?.indications ?? 0), '#1f6feb'],
+    ['Average Scan Time by Procedure', `${k?.avgScanMinutes ?? 0}m`, '#1a9b57'], ['Average Total Study Duration', `${k?.avgStudyMinutes ?? 0}m`, '#d9731a'],
   ];
   const outBtn = { height: 34, bgcolor: '#fff', borderColor: '#d6d6d6', color: '#111' };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
       <div className="flex flex-wrap items-center gap-3">
-        <TextField select label="Tenant" value={tenant} onChange={(e) => { setTenant(e.target.value); set({ page: 0 }); }} sx={{ minWidth: 220, width: 'auto', bgcolor: '#fff' }}>
-          {OPS_TENANTS.map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
+        <TextField select label="Tenant" value={tenant} onChange={(e) => { setTenant(e.target.value); set({ tpl: '', by: '', closed: [] }); }} sx={{ minWidth: 220, width: 'auto', bgcolor: '#fff' }}>
+          {tenants.map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
         </TextField>
         <div className="flex-1" />
         <Button variant="outlined" startIcon={<TableChartIcon />} onClick={flash('XLS exported')} sx={outBtn}>XLS</Button>
@@ -127,10 +148,10 @@ export default function OperationalUsage() {
             <div className="flex flex-wrap items-end gap-3 rounded-[10px] bg-white px-3.5 py-3 shadow-sm">
               <TextField label="Search" placeholder="Patient name, ID or MRN" value={s.q} onChange={(e) => set({ q: e.target.value, page: 0 })} sx={{ width: 240 }} slotProps={{ inputLabel: { shrink: true } }} />
               <TextField select label="Template" value={s.tpl} onChange={(e) => set({ tpl: e.target.value, page: 0 })} sx={{ width: 160 }} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
-                <MenuItem value="">All</MenuItem>{OPS_TEMPLATES.map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
+                <MenuItem value="">All</MenuItem>{opts.templates.map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
               </TextField>
               <TextField select label="Performed by" value={s.by} onChange={(e) => set({ by: e.target.value, page: 0 })} sx={{ width: 200 }} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
-                <MenuItem value="">All</MenuItem>{OPS_PERFORMERS.map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
+                <MenuItem value="">All</MenuItem>{opts.performers.map((t) => <MenuItem key={t} value={t}>{t}</MenuItem>)}
               </TextField>
               <Button onClick={() => set({ q: '', tpl: '', by: '', page: 0 })} sx={{ textDecoration: 'underline', color: '#111' }}>Clear</Button>
             </div>
@@ -170,7 +191,9 @@ export default function OperationalUsage() {
                   ))}
                 </TableBody>
               </Table>
-              {items.length === 0 && <div className="p-10 text-center text-muted">No records match the current filters.</div>}
+              {loading && <div className="p-10 text-center text-muted">Loading visits…</div>}
+              {error && <div className="p-10 text-center text-[#c0392b]">{error}</div>}
+              {!loading && !error && items.length === 0 && <div className="p-10 text-center text-muted">No records match the current filters.</div>}
             </div>
             <div className="border-t border-line px-4 py-2.5 text-xs text-muted">{rows.length.toLocaleString()} total records</div>
           </div>

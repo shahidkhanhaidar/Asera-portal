@@ -17,6 +17,45 @@ public static class DbSeeder
     {
         SeedTenants(db);
         SeedAnalytics(db);
+        SeedVisits(db);
+    }
+
+    private static void SeedVisits(AseraDbContext db)
+    {
+        if (db.Visits.Any()) return;
+        string[] first = ["Hilbert", "Gus", "Alejandrin", "Rita", "Randall", "Stanford", "Nichole", "Kailey", "Yoshiko", "Karianne", "Retta", "Myrtis", "Prudence", "Beulah", "Efrain", "Jonas", "Nakia", "Vivianne", "Lambert", "Will", "Mariah", "Dorian", "Elena", "Tobias"];
+        string[] last = ["Feest-Upton", "West", "Greenfelder", "Becker", "Reichert", "Herzog", "Douglas", "Miller", "Conn", "Bauch", "Torp", "Cummerata", "Wolff", "Metz", "Howe", "Koch", "McCullough", "Littel", "Gleichner", "Lang", "Walter", "Heller", "Rowe", "Nader"];
+        string[] templates = ["OB", "OB", "OB", "MFMConsult", "Echo", "Echo", "PELVIC", "NST", "NST", "MFM"];
+        string[] by = ["Users DataDog", "User Physician", "User Physician", "User Physician", "User Fellow", "Kerry Faulk, Echo"];
+        string[] signed = ["", "", "Physician User", "DataDog Users", ""];
+        string[] attending = ["", "", "", "Alan Morimoto"];
+        string[] location = ["", "", "", "MFM Department", "MAGGIOBO Clinic"];
+        string[] referred = ["Alexandre Nolan", "Brant MacGregor", "Torrance Hume", "Adeline Breitenberg", "Emile Legrosse", "", "Shanon Von Rueden", "Elza Watsica", "Lesley Langosh", "Cara Kshlerin"];
+
+        var rnd = new Random(7);
+        T Pick<T>(T[] a) => a[rnd.Next(a.Length)];
+        var end = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2);
+
+        foreach (var (tenant, visits, patients) in new[] { ("aseraautomation", 1427, 858), ("tenanta", 420, 260), ("tenantb", 180, 120) })
+        {
+            for (var i = 0; i < visits; i++)
+            {
+                var p = i < patients ? i : rnd.Next(patients);
+                var pm = p * 37 % patients;
+                db.Visits.Add(new Visit
+                {
+                    TenantName = tenant,
+                    Mrn = (rnd.NextDouble() < 0.2 ? "Automation_" : "MRN-") + (1000 + rnd.Next(8999)) + "-" + (p % 90 + 10),
+                    PatientId = "Automation_" + (100000 + p),
+                    FirstName = first[pm % first.Length], LastName = last[pm * 7 % last.Length],
+                    Date = end.AddDays(-(i * 58 / visits)),
+                    Template = Pick(templates), PerformedBy = Pick(by), SignedBy = Pick(signed), Attending = Pick(attending),
+                    Location = Pick(location), ReferredBy = Pick(referred),
+                    Fetuses = rnd.NextDouble() < 0.12 ? 0 : rnd.NextDouble() < 0.8 ? 1 : 2,
+                });
+            }
+        }
+        db.SaveChanges();
     }
 
     private static void SeedAnalytics(AseraDbContext db)

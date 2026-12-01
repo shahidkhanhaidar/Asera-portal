@@ -9,6 +9,7 @@ public class AseraDbContext(DbContextOptions<AseraDbContext> options) : DbContex
     public DbSet<CptCost> CptCosts => Set<CptCost>();
     public DbSet<TenantCptOverride> TenantCptOverrides => Set<TenantCptOverride>();
     public DbSet<ImpactRun> ImpactRuns => Set<ImpactRun>();
+    public DbSet<Visit> Visits => Set<Visit>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -39,5 +40,6 @@ public class AseraDbContext(DbContextOptions<AseraDbContext> options) : DbContex
         });
 
         b.Entity<ImpactRun>(r => r.HasIndex(x => x.Status));
+        b.Entity<Visit>(v => v.HasIndex(x => new { x.TenantName, x.Date }));
     }
 }
