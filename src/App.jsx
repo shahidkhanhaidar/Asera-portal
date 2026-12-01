@@ -13,6 +13,12 @@ import ManageAccountsIcon from '@mui/icons-material/ManageAccountsOutlined';
 import UsersPage from './pages/users/UsersPage';
 import ChangePasswordDialog from './components/ChangePasswordDialog';
 import Snackbar from '@mui/material/Snackbar';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Divider from '@mui/material/Divider';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import KeyIcon from '@mui/icons-material/VpnKeyOutlined';
+import LogoutIcon from '@mui/icons-material/LogoutOutlined';
 
 const NAV = [
   ['tenant', 'Tenant', SettingsIcon], ['form', 'Form Config', LayersIcon], ['cust', 'Customers', GroupsIcon],
@@ -26,13 +32,14 @@ export default function App() {
   const [session, setSession] = useState(getSession);
   const [notice, setNotice] = useState('');
   const [pwOpen, setPwOpen] = useState(false);
+  const [menuEl, setMenuEl] = useState(null);
   const [toast, setToast] = useState('');
   useEffect(() => {
     const out = () => { setSession(null); setNotice('Your session has expired. Please sign in again.'); };
     window.addEventListener(UNAUTHORIZED_EVENT, out);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, out);
   }, []);
-  const signOut = () => { clearSession(); setSession(null); setNotice(''); setPage('tenant'); };
+  const signOut = () => { setMenuEl(null); clearSession(); setSession(null); setNotice(''); setPage('tenant'); };
 
   if (!session) return <LoginPage notice={notice} onSignedIn={(s) => { setNotice(''); setSession(s); }} />;
   const name = session.user.name;
@@ -53,12 +60,23 @@ export default function App() {
         <div className="flex-1" />
         <div className="mb-3 w-16 border-t border-[#262626]" />
         <div className="flex flex-col items-center gap-1"><HelpIcon sx={{ fontSize: 22 }} /><span className="text-[10px] font-medium">Help</span></div>
-        <div className="mt-2.5 flex w-[66px] flex-col items-center gap-1 pb-1.5 pt-[7px]">
+        <button type="button" aria-label="Account menu" aria-haspopup="menu" aria-expanded={!!menuEl} onClick={(e) => setMenuEl(e.currentTarget)}
+          className={`mt-2.5 flex w-[66px] cursor-pointer flex-col items-center gap-1 rounded-xl pb-1.5 pt-[7px] hover:bg-[#1c1c1c] ${menuEl ? 'bg-[#1c1c1c]' : ''}`}>
           <div className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#262626] text-xs font-semibold text-white ring-1 ring-[#3a3a3a]">{name.charAt(0).toUpperCase()}</div>
-          <div className="max-w-full truncate text-[9px] text-[#b5b5b5]" title={session.user.email}>{name}</div>
-          <button type="button" onClick={() => setPwOpen(true)} className="cursor-pointer text-[9px] text-[#8a8a8a] underline hover:text-white">Password</button>
-          <button type="button" onClick={signOut} className="cursor-pointer text-[9px] text-[#8a8a8a] underline hover:text-white">Sign out</button>
-        </div>
+          <div className="max-w-full truncate text-[9px] text-[#b5b5b5]">{name}</div>
+        </button>
+        <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+          slotProps={{ paper: { sx: { minWidth: 240, ml: 1, borderRadius: '12px', boxShadow: '0 8px 24px rgba(0,0,0,.16)' } } }}>
+          <div className="px-4 pb-2.5 pt-3">
+            <div className="truncate text-sm font-semibold">{name}</div>
+            <div className="mt-0.5 truncate text-xs text-muted">{session.user.email}</div>
+            <span className="mt-2 inline-flex h-[20px] items-center rounded-full bg-[#f1f1f1] px-2 text-[11px] text-[#333]">{session.user.role}</span>
+          </div>
+          <Divider />
+          <MenuItem onClick={() => { setMenuEl(null); setPwOpen(true); }} sx={{ fontSize: 14, py: 1.25 }}><ListItemIcon><KeyIcon fontSize="small" /></ListItemIcon>Change password</MenuItem>
+          <MenuItem onClick={signOut} sx={{ fontSize: 14, py: 1.25 }}><ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>Sign out</MenuItem>
+        </Menu>
       </aside>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-7 pb-5 pt-[22px]">
         {page === 'tenant' ? <TenantsPage /> : page === 'users' ? <UsersPage me={session.user} /> : <UsagePage />}
