@@ -1,10 +1,12 @@
 using AseraBackend.Models;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 namespace AseraBackend.Data;
 
-public class AseraDbContext(DbContextOptions<AseraDbContext> options) : DbContext(options)
+public class AseraDbContext(DbContextOptions<AseraDbContext> options, IDataProtectionProvider? dataProtection = null) : DbContext(options)
 {
+    private const string Encrypted = "enc:";
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<CptCost> CptCosts => Set<CptCost>();
     public DbSet<TenantCptOverride> TenantCptOverrides => Set<TenantCptOverride>();
@@ -24,6 +26,12 @@ public class AseraDbContext(DbContextOptions<AseraDbContext> options) : DbContex
             t.HasIndex(x => x.SubscriptionNumber).IsUnique();
             t.Property(x => x.Name).HasMaxLength(60);
             t.Property(x => x.Domain).HasMaxLength(40);
+            // The fax account password is encrypted before it is written. Older plain-text values still read fine
+            // and are encrypted the next time the app starts.
+            var protector = dataProtection?.CreateProtector("Tenant.FaxPassword");
+            t.Property(x => x.FaxPassword).HasConversion(
+                v => string.IsNullOrEmpty(v) || protector == null ? v : Encrypted + protector.Protect(v),
+                v => string.IsNullOrEmpty(v) || protector == null || !v.StartsWith(Encrypted) ? v : protector.Unprotect(v.Substring(Encrypted.Length)));
             t.OwnsOne(x => x.Notifications, n =>
             {
                 n.ToJson();

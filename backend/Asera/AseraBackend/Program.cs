@@ -1,11 +1,13 @@
 using System.Text.Json.Serialization;
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 using System.Text;
 using AseraBackend.Data;
 using AseraBackend.Models;
 using AseraBackend.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -55,12 +57,26 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
+// Encryption keys for stored secrets (the fax password). In production keep this folder somewhere private and backed up.
+builder.Services.AddDataProtection().SetApplicationName("asera-portal")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys")));
+
+// Slow down password guessing: at most 10 sign-in attempts a minute from one address.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("login", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+builder.Services.AddProblemDetails();
+
 builder.Services.AddScoped<IcMetricsService>();
 builder.Services.AddSingleton<ImpactQueue>();
 builder.Services.AddHostedService<ImpactProcessor>();
 
 // Allow the React app to call this API.
-var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"];
+var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 {
     // In development Vite may land on any free port, so accept any localhost origin.
@@ -71,15 +87,25 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 
 var app = builder.Build();
 
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler(); // never show stack traces to callers
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AseraDbContext>();
     db.Database.Migrate();
-    if (app.Environment.IsDevelopment())
-    {
-        DbSeeder.Seed(db);
-        DbSeeder.SeedAdmin(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>(), builder.Configuration);
-    }
+    // Encrypt any fax password still stored as plain text.
+    foreach (var t in db.Tenants.Where(t => t.FaxPassword != "").ToList())
+        db.Entry(t).Property(x => x.FaxPassword).IsModified = true;
+    db.SaveChanges();
+    if (app.Environment.IsDevelopment()) DbSeeder.Seed(db); // sample data only in development
+    // Creates the first admin when Seed:AdminEmail and Seed:AdminPassword are set (appsettings.Development.json locally,
+    // Seed__AdminEmail / Seed__AdminPassword settings elsewhere). Does nothing if that user already exists.
+    DbSeeder.SeedAdmin(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>(), builder.Configuration);
 }
 
 if (app.Environment.IsDevelopment())
@@ -88,6 +114,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

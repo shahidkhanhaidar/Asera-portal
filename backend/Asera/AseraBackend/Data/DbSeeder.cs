@@ -14,7 +14,7 @@ public static class DbSeeder
     private static IEnumerable<string> R(int take = 8) => Radiology.Take(take).Select(i => $"Radiology|{i}");
     private static IEnumerable<string> V() => Vascular.Select(i => $"Vascular|{i}");
 
-    // Creates the first admin from configuration. Only runs in development; production users are created some other way.
+    // Creates the first admin from configuration if it does not exist yet.
     public static void SeedAdmin(AseraDbContext db, IPasswordHasher<User> hasher, IConfiguration config)
     {
         var email = config["Seed:AdminEmail"]?.Trim().ToLowerInvariant();

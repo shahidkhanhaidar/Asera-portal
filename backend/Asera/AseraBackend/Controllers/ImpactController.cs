@@ -76,6 +76,7 @@ public class ImpactController(AseraDbContext db, ImpactQueue queue, IWebHostEnvi
     }
 
     [Authorize(Roles = Roles.Admin)]
+    [RequestSizeLimit(MaxFileBytes + 1024 * 1024)] // the file limit plus room for the other form fields
     [HttpPost("runs")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<ImpactRunResponse>> Import([FromForm] ImportRunRequest r)
