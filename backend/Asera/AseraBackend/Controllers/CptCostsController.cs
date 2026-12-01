@@ -1,5 +1,6 @@
 using AseraBackend.Data;
 using AseraBackend.Models;
+using AseraBackend.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,7 +40,7 @@ public class CptCostsController(AseraDbContext db) : ControllerBase
         {
             row.DefaultValue = r.Changes.First(c => c.Code == row.Code).Value;
             row.UpdatedAt = DateTime.UtcNow;
-            row.UpdatedBy = "AS Admin";
+            row.UpdatedBy = User.DisplayName();
         }
         await db.SaveChangesAsync();
         return await Load();

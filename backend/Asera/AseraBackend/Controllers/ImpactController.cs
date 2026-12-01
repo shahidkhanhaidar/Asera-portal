@@ -95,7 +95,7 @@ public class ImpactController(AseraDbContext db, ImpactQueue queue, IWebHostEnvi
         {
             TenantName = existing ?? tenant, IsProspect = !isTenant, Model = r.Model,
             ModelVersion = ImpactModels.VersionOf(r.Model)!.Value, SubscriptionCost = r.SubscriptionCost,
-            FileName = Path.GetFileName(r.File!.FileName), StoredFilePath = path,
+            FileName = Path.GetFileName(r.File!.FileName), StoredFilePath = path, RunBy = User.DisplayName(),
         };
         db.ImpactRuns.Add(run);
         await db.SaveChangesAsync();
@@ -118,7 +118,7 @@ public class ImpactController(AseraDbContext db, ImpactQueue queue, IWebHostEnvi
         var run = new ImpactRun
         {
             TenantName = src.TenantName, IsProspect = src.IsProspect, Model = r.Model, ModelVersion = version.Value,
-            SubscriptionCost = src.SubscriptionCost, FileName = src.FileName, StoredFilePath = src.StoredFilePath, RerunOfId = src.Id,
+            SubscriptionCost = src.SubscriptionCost, FileName = src.FileName, StoredFilePath = src.StoredFilePath, RerunOfId = src.Id, RunBy = User.DisplayName(),
         };
         db.ImpactRuns.Add(run);
         await db.SaveChangesAsync();

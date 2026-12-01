@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import TenantsPage from './pages/tenants/TenantsPage';
 import UsagePage from './pages/usage/UsagePage';
+import LoginPage from './pages/LoginPage';
+import { getSession, clearSession, UNAUTHORIZED_EVENT } from './lib/auth';
 import SettingsIcon from '@mui/icons-material/SettingsOutlined';
 import LayersIcon from '@mui/icons-material/LayersOutlined';
 import GroupsIcon from '@mui/icons-material/GroupsOutlined';
@@ -16,6 +18,17 @@ const LIVE = ['tenant', 'usage'];
 
 export default function App() {
   const [page, setPage] = useState('tenant');
+  const [session, setSession] = useState(getSession);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    const out = () => { setSession(null); setNotice('Your session has expired. Please sign in again.'); };
+    window.addEventListener(UNAUTHORIZED_EVENT, out);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, out);
+  }, []);
+  const signOut = () => { clearSession(); setSession(null); setNotice(''); setPage('tenant'); };
+
+  if (!session) return <LoginPage notice={notice} onSignedIn={(s) => { setNotice(''); setSession(s); }} />;
+  const name = session.user.name;
   return (
     <div className="flex h-screen overflow-hidden bg-canvas text-sm text-[#111]">
       <aside className="flex h-screen w-[82px] flex-none flex-col items-center bg-ink pb-3 pt-3.5 text-[#c9c9c9]">
@@ -33,8 +46,9 @@ export default function App() {
         <div className="mb-3 w-16 border-t border-[#262626]" />
         <div className="flex flex-col items-center gap-1"><HelpIcon sx={{ fontSize: 22 }} /><span className="text-[10px] font-medium">Help</span></div>
         <div className="mt-2.5 flex w-[66px] flex-col items-center gap-1 pb-1.5 pt-[7px]">
-          <div className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#262626] text-xs font-semibold text-white ring-1 ring-[#3a3a3a]">S</div>
-          <div className="text-[9px] text-[#b5b5b5]">AS Admin</div>
+          <div className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#262626] text-xs font-semibold text-white ring-1 ring-[#3a3a3a]">{name.charAt(0).toUpperCase()}</div>
+          <div className="max-w-full truncate text-[9px] text-[#b5b5b5]" title={session.user.email}>{name}</div>
+          <button type="button" onClick={signOut} className="cursor-pointer text-[9px] text-[#8a8a8a] underline hover:text-white">Sign out</button>
         </div>
       </aside>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-7 pb-5 pt-[22px]">

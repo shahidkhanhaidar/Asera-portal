@@ -1,7 +1,13 @@
 using System.Text.Json.Serialization;
+using System.Text;
 using AseraBackend.Data;
+using AseraBackend.Models;
 using AseraBackend.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +17,26 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<AseraDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtSettings>() ?? new JwtSettings();
+if (jwt.Key.Length < 32) throw new InvalidOperationException("Jwt:Key must be set to a secret of at least 32 characters (use the Jwt__Key environment variable).");
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton<TokenService>();
+builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.MapInboundClaims = false;
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = jwt.Issuer, ValidAudience = jwt.Audience,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+        NameClaimType = "name", RoleClaimType = "role",
+        ClockSkew = TimeSpan.FromSeconds(30),
+    };
+});
+// Every endpoint needs a signed-in user unless it opts out with [AllowAnonymous].
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 builder.Services.AddSingleton<ImpactQueue>();
 builder.Services.AddHostedService<ImpactProcessor>();
@@ -31,15 +57,20 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AseraDbContext>();
     db.Database.Migrate();
-    if (app.Environment.IsDevelopment()) DbSeeder.Seed(db);
+    if (app.Environment.IsDevelopment())
+    {
+        DbSeeder.Seed(db);
+        DbSeeder.SeedAdmin(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>(), builder.Configuration);
+    }
 }
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseCors();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

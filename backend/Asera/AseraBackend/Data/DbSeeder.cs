@@ -1,4 +1,5 @@
 using AseraBackend.Models;
+using Microsoft.AspNetCore.Identity;
 
 namespace AseraBackend.Data;
 
@@ -12,6 +13,18 @@ public static class DbSeeder
     private static IEnumerable<string> W() => Women.Select(i => $"Women's Health|{i}");
     private static IEnumerable<string> R(int take = 8) => Radiology.Take(take).Select(i => $"Radiology|{i}");
     private static IEnumerable<string> V() => Vascular.Select(i => $"Vascular|{i}");
+
+    // Creates the first admin from configuration. Only runs in development; production users are created some other way.
+    public static void SeedAdmin(AseraDbContext db, IPasswordHasher<User> hasher, IConfiguration config)
+    {
+        var email = config["Seed:AdminEmail"]?.Trim().ToLowerInvariant();
+        var password = config["Seed:AdminPassword"];
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password) || db.Users.Any(u => u.Email == email)) return;
+        var user = new User { Email = email, DisplayName = config["Seed:AdminName"] ?? "Admin", Role = "Admin" };
+        user.PasswordHash = hasher.HashPassword(user, password);
+        db.Users.Add(user);
+        db.SaveChanges();
+    }
 
     public static void Seed(AseraDbContext db)
     {

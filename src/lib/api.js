@@ -1,3 +1,5 @@
+import { getToken, clearSession, UNAUTHORIZED_EVENT } from './auth';
+
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5086';
 
 export class ApiError extends Error {
@@ -9,22 +11,34 @@ export class ApiError extends Error {
 }
 
 async function request(path, options = {}) {
+  const token = getToken();
+  const headers = {
+    ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
   let res;
   try {
-    res = await fetch(`${BASE}${path}`, {
-      headers: { 'Content-Type': 'application/json' },
-      ...options,
-    });
+    res = await fetch(`${BASE}${path}`, { ...options, headers });
   } catch {
     throw new ApiError('Cannot reach the server. Check that the backend is running.', 0);
   }
   if (res.ok) return res.status === 204 ? null : res.json();
   let body = null;
   try { body = await res.json(); } catch { /* no body */ }
+  if (res.status === 401 && !path.startsWith('/api/auth/login')) {
+    clearSession();
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    throw new ApiError('Your session has expired. Please sign in again.', 401);
+  }
   const fields = body?.errors || {};
   const first = Object.values(fields).flat()[0];
   throw new ApiError(first || body?.title || `Request failed (${res.status})`, res.status, fields);
 }
+
+export const authApi = {
+  login: (email, password) => request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+};
 
 // Backend shape <-> shape the screens already use.
 const fromNotifications = (n) => ({
