@@ -38,6 +38,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
+builder.Services.AddScoped<IcMetricsService>();
 builder.Services.AddSingleton<ImpactQueue>();
 builder.Services.AddHostedService<ImpactProcessor>();
 

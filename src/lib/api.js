@@ -116,3 +116,13 @@ export const opsApi = {
   filters: (tenant) => request(`/api/operational-usage/filters?${qs({ tenant })}`),
   visits: (p) => request(`/api/operational-usage/visits?${qs(p)}`),
 };
+
+export const icApi = {
+  options: () => request('/api/ic-metrics/options'),
+  metrics: ({ tenants, date, segment, study }) => {
+    const p = new URLSearchParams({ period: date, segment });
+    tenants.forEach((t) => p.append('tenants', t));
+    study.forEach((s) => p.append('studies', s));
+    return request(`/api/ic-metrics?${p}`);
+  },
+};

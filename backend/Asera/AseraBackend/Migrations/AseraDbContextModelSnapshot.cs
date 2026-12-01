@@ -42,6 +42,176 @@ namespace AseraBackend.Migrations
                     b.ToTable("CptCosts");
                 });
 
+            modelBuilder.Entity("AseraBackend.Models.IcCodeStat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Matched")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Missed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StudyType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category", "Month", "TenantId");
+
+                    b.ToTable("IcCodeStats");
+                });
+
+            modelBuilder.Entity("AseraBackend.Models.IcMonthlyMetric", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CptAccepted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CptMissingBundled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CptOutOfScope")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CptRejected")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CptSkipped")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CptSuggested")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CptSystemMissed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("DenAddOnAdditions")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DenBundleAdditions")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DenCptDeletions")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DenIcdDeletions")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DenPrimaryAdditions")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Encounters")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IcdAdjusted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IcdErrors")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IcdFetusMismatch")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IcdGaConflict")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IcdOcodeUnsupported")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IcdTrimesterMismatch")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IcdValidated")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("PrecisionPct")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("RecallPct")
+                        .HasColumnType("REAL");
+
+                    b.Property<decimal>("RevAddOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("RevBundled")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("RevCptAccepted")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StudyType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Month", "StudyType");
+
+                    b.ToTable("IcMonthlyMetrics");
+                });
+
+            modelBuilder.Entity("AseraBackend.Models.IcTenantProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Plan")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Segment")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("SubscribedFrom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("IcTenantProfiles");
+                });
+
             modelBuilder.Entity("AseraBackend.Models.ImpactRun", b =>
                 {
                     b.Property<int>("Id")
@@ -324,6 +494,17 @@ namespace AseraBackend.Migrations
                     b.HasIndex("TenantName", "Date");
 
                     b.ToTable("Visits");
+                });
+
+            modelBuilder.Entity("AseraBackend.Models.IcTenantProfile", b =>
+                {
+                    b.HasOne("AseraBackend.Models.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("AseraBackend.Models.Tenant", b =>

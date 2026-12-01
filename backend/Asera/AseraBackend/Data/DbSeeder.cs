@@ -31,6 +31,7 @@ public static class DbSeeder
         SeedTenants(db);
         SeedAnalytics(db);
         SeedVisits(db);
+        IcMetricsSeeder.Seed(db);
     }
 
     private static void SeedVisits(AseraDbContext db)
